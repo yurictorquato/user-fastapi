@@ -4,9 +4,6 @@
     <option name="sdkName" value="uv (user-fastapi)" />
   </component>
   <component name="ProjectRootManager" version="2" project-jdk-name="uv (user-fastapi)" project-jdk-type="Python SDK" />
-  <component name="PyreflyConfiguration">
-    <option name="enabled" value="true" />
-  </component>
   <component name="RuffConfiguration">
     <option name="enabled" value="true" />
   </component>

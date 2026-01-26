@@ -1,21 +1,24 @@
 from http import HTTPStatus
+from typing import Annotated
 
-from fastapi import Depends, HTTPException, APIRouter
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db_session
 from app.models import User
-from app.schemas import UserPublic, UserSchema
+from app.schemas import FilterPage, Message, UserList, UserPublic, UserSchema
 from app.security import get_current_user, get_password_hash
 
+router = APIRouter(prefix="/users", tags=["users"])
 
-router = APIRouter()
+Session = Annotated[Session, Depends(get_db_session)]
+CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-@app.post("/users/", status_code=HTTPStatus.CREATED, response_model=UserPublic)
-def create_user(user: UserSchema, db_session: Session = Depends(get_db_session)):
+@router.post("/", status_code=HTTPStatus.CREATED, response_model=UserPublic)
+def create_user(user: UserSchema, db_session: Session):
     db_user = db_session.scalar(
         select(User).where(
             (User.username == user.username) | (User.email == user.email)
@@ -47,12 +50,12 @@ def create_user(user: UserSchema, db_session: Session = Depends(get_db_session))
     return db_user
 
 
-@app.put("/users/{user_id}", response_model=UserPublic)
+@router.put("/{user_id}", response_model=UserPublic)
 def update_user(
     user_id: int,
     user: UserSchema,
-    db_session: Session = Depends(get_db_session),
-    current_user: User = Depends(get_current_user),
+    db_session: Session,
+    current_user: CurrentUser,
 ):
     if current_user.id != user_id:
         raise HTTPException(
@@ -77,22 +80,24 @@ def update_user(
         )
 
 
-@app.get("/users/", status_code=HTTPStatus.OK, response_model=UserList)
+@router.get("/", status_code=HTTPStatus.OK, response_model=UserList)
 def read_users(
-    offset: int = 0,
-    limit: int = 100,
-    db_session: Session = Depends(get_db_session),
-    current_user=Depends(get_current_user),
+    db_session: Session,
+    filter_users: Annotated[FilterPage, Query()],
+    current_user=CurrentUser,
 ):
-    users = db_session.scalars(select(User).offset(offset).limit(limit))
-    return {"users": users}
+    users = db_session.scalars(
+        select(User).offset(filter_users.offset).limit(filter_users.limit)
+    ).all()
+
+    return UserList(users=users)
 
 
-@app.delete("/users/{user_id}", response_model=Message)
+@router.delete("/{user_id}", response_model=Message)
 def delete_user(
     user_id: int,
-    db_session: Session = Depends(get_db_session),
-    current_user: User = Depends(get_current_user),
+    db_session: Session,
+    current_user: CurrentUser,
 ):
     if current_user.id != user_id:
         raise HTTPException(
@@ -105,8 +110,8 @@ def delete_user(
     return {"message": "User deleted"}
 
 
-@app.get("/users/{user_id}", response_model=UserPublic)
-def read_user_exercicio(user_id: int, db_session: Session = Depends(get_db_session)):
+@router.get("/{user_id}", response_model=UserPublic)
+def read_user_exercicio(user_id: int, db_session: Session):
     db_user = db_session.scalar(select(User).where(User.id == user_id))
 
     if not db_user:
